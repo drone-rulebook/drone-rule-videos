@@ -1,0 +1,3 @@
+# 1行に1つ：scan / voices / get <素材ID ...> / make <見本のスクリプト>
+scan
+voices

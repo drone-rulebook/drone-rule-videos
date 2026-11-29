@@ -1,0 +1,52 @@
+name: いろいろな見本をつくる
+# ブランチ mihon-1129 だけで動く。samples/mihon/run.txt に書いた順に、素材とり・見本づくりをして、結果をこのブランチに置く。
+on:
+  push:
+    branches: [mihon-1129]
+    paths: ["samples/mihon/**", ".github/workflows/mihon.yml"]
+  workflow_dispatch:
+concurrency:
+  group: mihon
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  mihon:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: 道具を入れる
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-cjk poppler-utils
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pillow numpy
+      - name: VOICEVOX を立てる
+        run: |
+          docker run -d --rm --name voicevox -p 127.0.0.1:50021:50021 voicevox/voicevox_engine:cpu-latest
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:50021/version && break; sleep 3; done
+      - name: 教則のPDFをとる
+        run: cd samples/mihon && python fetch_assets.py pdf
+      - name: run.txt のとおりに動かす
+        run: |
+          cd samples/mihon
+          grep -v '^\s*#' run.txt | grep -v '^\s*$' | while read -r cmd args; do
+            echo "::group::$cmd $args"
+            case "$cmd" in
+              scan) python fetch_assets.py scan ;;
+              voices) python fetch_assets.py voices ;;
+              get) python fetch_assets.py get $args ;;
+              make) python $args || echo "::warning::$args が失敗しました" ;;
+            esac
+            echo "::endgroup::"
+          done
+      - name: 置く
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f samples/mihon/scan samples/mihon/out 2>/dev/null || true
+          git commit -q -m "見本をつくる $(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M')" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin mihon-1129 && git push -q origin HEAD:mihon-1129 && break; sleep 5; done

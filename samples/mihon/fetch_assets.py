@@ -1,0 +1,128 @@
+# -*- coding: utf-8 -*-
+"""見本づくりの素材をとる（GitHub Actions で動く。手元からは外のサイトに届かないため）。
+
+  python fetch_assets.py pdf              教則（第5版）のPDFを assets/ に取る
+  python fetch_assets.py voices           VOICEVOX の話者と、候補の話者の利用規約を scan/voices.json に書く
+  python fetch_assets.py scan             Mixkit の分類ページから、点検・インフラ・農業の空撮の候補を探し、
+                                          許諾の表示を確かめて scan/manifest.json と scan/check/<id>.jpg（3こま）を書く
+  python fetch_assets.py get ID ID ...    scan で使えると分かった素材を assets/clips/<id>.mp4（1920x1080・14秒・音なし）に取る
+"""
+import html, json, os, re, subprocess, sys, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "footage"))
+from fetch_footage import get, license_label, probe  # noqa: E402  （版7の素材とりと同じ確かめ方）
+
+ASSETS = os.path.join(HERE, "assets")
+SCAN = os.path.join(HERE, "scan")
+PDF_URL = "https://www.mlit.go.jp/common/002010810.pdf"
+CATS = ["bridge", "solar-panel", "power", "electricity", "construction", "industrial", "farm", "agriculture",
+        "crops", "tractor", "factory", "highway", "dam", "roof", "wind-turbine"]
+AERIAL = re.compile(r"aerial|drone|above|top-view|overhead|bird|flying-over|from-the-sky|view-of", re.I)
+MALE = ["青山龍星", "玄野武宏", "白上虎太郎", "剣崎雌雄", "雀松朱司", "麒ヶ島宗麟", "ちび式じい", "ずんだもん"]
+
+
+def cmd_pdf():
+    os.makedirs(ASSETS, exist_ok=True)
+    data = get(PDF_URL, binary=True, timeout=120)
+    open(os.path.join(ASSETS, "002010810.pdf"), "wb").write(data)
+    print("教則のPDF：", len(data), "bytes")
+
+
+def cmd_voices():
+    import common
+    os.makedirs(SCAN, exist_ok=True)
+    sps = common._vv("/speakers")
+    out = {"話者": [{"name": s["name"], "uuid": s["speaker_uuid"], "styles": [(st["name"], st["id"]) for st in s["styles"]]} for s in sps],
+           "規約": {}}
+    for s in sps:
+        if s["name"] in MALE:
+            try:
+                info = common._vv("/speaker_info", {"speaker_uuid": s["speaker_uuid"]})
+                out["規約"][s["name"]] = info.get("policy", "")[:6000]
+            except Exception as ex:
+                out["規約"][s["name"]] = "読めない：" + str(ex)
+    json.dump(out, open(os.path.join(SCAN, "voices.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print("話者：", len(sps), "／規約：", list(out["規約"]))
+
+
+def cmd_scan(per_cat=6):
+    os.makedirs(os.path.join(SCAN, "check"), exist_ok=True)
+    tmp = os.path.join(HERE, "_tmp"); os.makedirs(tmp, exist_ok=True)
+    seen, out = set(), []
+    for cat in CATS:
+        try:
+            h = get(f"https://mixkit.co/free-stock-video/{cat}/")
+        except Exception as ex:
+            print(cat, "一覧が読めない", ex); continue
+        pages = []
+        for slug, cid in re.findall(r'href="/free-stock-video/([a-z0-9-]+)-(\d+)/"', h):
+            if cid in seen or not AERIAL.search(slug):
+                continue
+            seen.add(cid); pages.append((slug, cid))
+        for slug, cid in pages[:per_cat]:
+            page = f"https://mixkit.co/free-stock-video/{slug}-{cid}/"
+            rec = {"id": int(cid), "cat": cat, "slug": slug, "page": page, "使える": False}
+            try:
+                ph = get(page)
+                labels, restricted, t = license_label(ph)
+                rec["許諾の表示"] = labels
+                m = re.search(r"<title>(.*?)</title>", ph, re.S)
+                rec["title"] = html.unescape(m.group(1)).strip()[:120] if m else ""
+                if restricted or not labels:
+                    rec["理由"] = "Restricted" if restricted else "許諾の表示が読めない"; out.append(rec); continue
+                raw = os.path.join(tmp, f"{cid}.mp4")
+                for u in (f"https://assets.mixkit.co/videos/{cid}/{cid}-360.mp4", f"https://assets.mixkit.co/videos/{cid}/{cid}-720.mp4"):
+                    try:
+                        data = get(u, binary=True, timeout=120)
+                        if len(data) > 50000:
+                            open(raw, "wb").write(data); break
+                    except Exception:
+                        continue
+                if not os.path.exists(raw):
+                    rec["理由"] = "mp4 が落とせない"; out.append(rec); continue
+                w, hh, dur = probe(raw)
+                rec.update({"幅": w, "高さ": hh, "長さ": round(dur, 1), "使える": True})
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-vf",
+                                f"fps=3/{max(dur, 3):.2f},scale=320:-2,tile=3x1", "-frames:v", "1",
+                                os.path.join(SCAN, "check", f"{cid}.jpg")], check=False)
+                print(cat, cid, slug, labels, w, hh, round(dur, 1))
+            except Exception as ex:
+                rec["理由"] = "エラー：" + str(ex)[:200]
+            out.append(rec)
+    json.dump({"source": "Mixkit", "clips": out}, open(os.path.join(SCAN, "manifest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print("候補：", sum(r["使える"] for r in out), "/", len(out))
+
+
+def cmd_get(ids):
+    man = json.load(open(os.path.join(SCAN, "manifest.json"), encoding="utf-8"))
+    by = {str(r["id"]): r for r in man["clips"]}
+    os.makedirs(os.path.join(ASSETS, "clips"), exist_ok=True)
+    tmp = os.path.join(HERE, "_tmp"); os.makedirs(tmp, exist_ok=True)
+    for cid in ids:
+        r = by.get(str(cid))
+        if not r or not r.get("使える"):
+            print(cid, "使える素材として確かめられていない"); continue
+        dst = os.path.join(ASSETS, "clips", f"{cid}.mp4")
+        if os.path.exists(dst):
+            continue
+        raw = os.path.join(tmp, f"{cid}_hd.mp4")
+        for u in (f"https://assets.mixkit.co/videos/{cid}/{cid}-1080.mp4", f"https://assets.mixkit.co/videos/{cid}/{cid}-720.mp4"):
+            try:
+                data = get(u, binary=True, timeout=180)
+                if len(data) > 200000:
+                    open(raw, "wb").write(data); break
+            except Exception:
+                continue
+        if not os.path.exists(raw):
+            print(cid, "落とせない"); continue
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-t", "14", "-an", "-vf",
+                        "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", dst], check=True)
+        print(cid, "OK")
+
+
+if __name__ == "__main__":
+    c = sys.argv[1] if len(sys.argv) > 1 else ""
+    {"pdf": lambda: cmd_pdf(), "voices": lambda: cmd_voices(), "scan": lambda: cmd_scan(),
+     "get": lambda: cmd_get(sys.argv[2:])}[c]()
