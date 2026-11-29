@@ -26,16 +26,18 @@ SHINJIN = dict(who="新人", side="L", speaker="白上虎太郎", style="ふつ�
 SCRIPT = [  # (台本の番号, 話す人, 台本の文, 吹き出し[ (表示の文), ... ])  吹き出しを2つに分けても文は同じ
     (1, SHINJIN, "二等を取ったら、夜の点検も、手続きなしで飛ばせるんですか？",
      ["二等を取ったら、\n夜の点検も、手続きなしで\n飛ばせるんですか？"]),
-    (2, SENPAI, "条件つきでな。立入管理措置をしたうえでの夜間飛行は、カテゴリーⅡBだ。",
-     ["条件つきでな。\n立入管理措置をしたうえでの\n夜間飛行は、\n〔カテゴリーⅡB〕だ。"]),
-    (3, SENPAI, "二等の技能証明を持つ人が、機体認証を受けた機体で飛ばすなら、特段の手続きなく飛ばせる。ただし、飛行マニュアルを作って守ること。",
-     ["二等の技能証明を持つ人が、\n機体認証を受けた機体で\n飛ばすなら、\n〔特段の手続きなく〕飛ばせる。",
+    (2, SENPAI, "条件つきでな。立入管理措置をした夜間飛行は、ⅡAの条件に当たらなければ、カテゴリーⅡBだ。",
+     ["条件つきでな。",
+      "立入管理措置をした\n夜間飛行は、〔ⅡAの条件に\n当たらなければ〕、\n〔カテゴリーⅡB〕だ。"]),
+    (3, SENPAI, "夜間の限定を解除した二等の技能証明を持つ人が、機体認証を受けた機体を、その使用の条件の範囲で飛ばすなら、特段の手続きなく飛ばせる。ただし、飛行マニュアルを作って守ること。",
+     ["〔夜間の限定を解除した〕\n二等の技能証明を持つ人が、",
+      "機体認証を受けた機体を、\nその使用の条件の範囲で\n飛ばすなら、\n〔特段の手続きなく〕飛ばせる。",
       "ただし、〔飛行マニュアル〕を\n作って守ること。"]),
     (4, SHINJIN, "じゃあ、空港の近くの現場も？",
      ["じゃあ、\n空港の近くの現場も？"]),
-    (5, SENPAI, "空港の周り、150メートル以上、催し、危険物、物件投下、25キロ以上の機体は、カテゴリーⅡA。免許があっても、許可・承認が要る。",
-     ["空港の周り、\n150メートル以上、\n催し、危険物、物件投下、\n25キロ以上の機体は、\n〔カテゴリーⅡA〕。",
-      "免許があっても、\n〔許可・承認が要る〕。"]),
+    (5, SENPAI, "空港の周り、150メートル以上、催し、危険物、物件投下、最大離陸重量25キロ以上の機体は、カテゴリーⅡA。技能証明があっても、許可・承認が要る。",
+     ["空港の周り、\n150メートル以上、\n催し、危険物、物件投下、\n最大離陸重量25キロ以上の\n機体は、〔カテゴリーⅡA〕。",
+      "技能証明があっても、\n〔許可・承認が要る〕。"]),
     (6, SENPAI, "あと、特定飛行なら、飛行計画の通報と飛行日誌は、別に要るぞ。",
      ["あと、特定飛行なら、\n飛行計画の通報と\n飛行日誌は、別に要るぞ。"]),
     (7, SENPAI, "教則の、ここだ。",
@@ -43,12 +45,12 @@ SCRIPT = [  # (台本の番号, 話す人, 台本の文, 吹き出し[ (表示�
 ]
 PDF_N = 16          # PDF のページ（紙面の p.10）
 PAPER_PAGE = "p.10"
-QUOTES = ["技能証明を受けた者が機体認証を受けた無人航空機を飛行させる場合には、特段の手続き等なく飛行可能である。",
+QUOTES = ["カテゴリーⅡB 飛行に関しては、技能証明を受けた者が機体認証を受けた無人航空機を飛行させる場合には、特段の手続き等なく飛行可能である。",
           "飛行マニュアルを作成し遵守しなければならない。"]
 CAPTION = ["カテゴリーⅡAとⅡB、", "取り違えに注意"]
-SECTIONS = "3.1.1(2)5)・3.1.2(3)"
+SECTIONS = "3.1.1(2)3)・5)、3.1.2(3)2)、3.1.2(5)4)"
 # 読み上げだけの読みがな（表示は変えない）
-YOMI = [("カテゴリーⅡB", "カテゴリーツービー"), ("カテゴリーⅡA", "カテゴリーツーエー")]
+YOMI = [("ⅡB", "ツービー"), ("ⅡA", "ツーエー")]   # 「カテゴリーⅡB」「ⅡAの条件」なども
 
 
 def plain(s):
@@ -257,23 +259,29 @@ def draw_typing_dots(img, t, t0):
 
 # ---------------- 背景（実写の空撮をぼかして暗く） ----------------
 def pick_clips():
+    """clips.json の tower・any → 手元の footage/clips → assets/clips にある他の素材 → 無し（暗い背景）の順"""
     ids = []
     cj = os.path.join(C.ROOT, "clips.json")
     if os.path.exists(cj):
         try:
             roles = json.load(open(cj, encoding="utf-8"))
+            roles = roles if isinstance(roles, dict) else {}
             for role in ("tower", "any"):
-                for i in roles.get(role, []) or []:
+                v = roles.get(role) or []
+                for i in (v if isinstance(v, list) else [v]):
                     p = os.path.join(C.ASSETS, "clips", f"{i}.mp4")
-                    if os.path.exists(p) and p not in ids:
+                    if str(i).strip() and os.path.exists(p) and p not in ids:
                         ids.append(p)
         except Exception as ex:
             print("clips.json が読めない：", ex)
+        if not ids:
+            print("clips.json の tower・any に使える素材が無いので、代わりの素材を使います")
     if not ids:
         pref = ["41545", "100415", "28342", "41401", "51501", "529"]
         found = sorted(glob.glob(os.path.join(FOOTAGE_DIR, "*.mp4")))
-        found = sorted(found, key=lambda p: (pref.index(os.path.basename(p)[:-4]) if os.path.basename(p)[:-4] in pref else 99, p))
-        ids = found
+        ids = sorted(found, key=lambda p: (pref.index(os.path.basename(p)[:-4]) if os.path.basename(p)[:-4] in pref else 99, p))
+    if not ids:
+        ids = sorted(glob.glob(os.path.join(C.ASSETS, "clips", "*.mp4")))
     return ids
 
 
@@ -705,7 +713,7 @@ def build():
             ea = 0.92 * C.prog(t, t_end + 1.1, 0.4)
             if ea > 0.01:
                 yy = 1140
-                end_lines = C.wrap(_md, C.KYOSOKU_CREDIT, F_END, SAFE_RIGHT - 80) + [PAPER_PAGE + "／" + SECTIONS] + credit_lines
+                end_lines = C.wrap(_md, C.KYOSOKU_CREDIT, F_END, SAFE_RIGHT - 80) + C.wrap(_md, PAPER_PAGE + "／" + SECTIONS, F_END, SAFE_RIGHT - 80) + credit_lines
                 for ln in end_lines:
                     text_a(base, (60, yy), ln, F_END, ea)
                     yy += 44

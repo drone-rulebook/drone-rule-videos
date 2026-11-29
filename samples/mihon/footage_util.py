@@ -41,15 +41,21 @@ def probe_dur(path):
 class ClipPicker:
     def __init__(self):
         self.real = {}
+        self.all_real = []
         p = os.path.join(ROOT, "clips.json")
         if os.path.exists(p):
             try:
                 m = json.load(open(p, encoding="utf-8"))
-                for role, ids in m.items():
-                    paths = [os.path.join(C.ASSETS, "clips", f"{i}.mp4") for i in (ids or [])]
+                for role, ids in (m.items() if isinstance(m, dict) else []):
+                    if isinstance(ids, (str, int)):
+                        ids = [ids]
+                    if not isinstance(ids, list):
+                        continue
+                    paths = [os.path.join(C.ASSETS, "clips", f"{i}.mp4") for i in ids if isinstance(i, (str, int))]
                     paths = [q for q in paths if os.path.exists(q)]
                     if paths:
                         self.real[role] = paths
+                        self.all_real += [q for q in paths if q not in self.all_real]
             except Exception as ex:
                 print("clips.json が読めない：", ex)
         local = []
@@ -69,6 +75,10 @@ class ClipPicker:
         for q in self.real.get("any", []):
             if q not in cands:
                 cands.append(q)
+        if not cands:   # その役も any も空 → ほかの役の素材を使う
+            cands = list(self.all_real)
+            if cands:
+                print(f"素材：役 {role} が空なので、ほかの役の素材を使う")
         if cands:
             k = self.k_role.get(role, 0)
             self.k_role[role] = k + 1

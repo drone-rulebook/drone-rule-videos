@@ -33,17 +33,20 @@ jobs:
       - name: run.txt のとおりに動かす
         run: |
           cd samples/mihon
-          grep -v '^\s*#' run.txt | grep -v '^\s*$' | while read -r cmd args; do
+          mapfile -t LINES < <(grep -v '^\s*#' run.txt | grep -v '^\s*$')
+          for line in "${LINES[@]}"; do
+            read -r cmd args <<< "$line"
             echo "::group::$cmd $args"
             case "$cmd" in
-              scan) python fetch_assets.py scan ;;
-              voices) python fetch_assets.py voices ;;
-              get) python fetch_assets.py get $args ;;
-              auto) python fetch_assets.py auto ;;
-              make) python $args || echo "::warning::$args が失敗しました" ;;
+              scan) python fetch_assets.py scan < /dev/null ;;
+              voices) python fetch_assets.py voices < /dev/null ;;
+              get) python fetch_assets.py get $args < /dev/null ;;
+              auto) python fetch_assets.py auto < /dev/null ;;
+              make) python $args < /dev/null || echo "::warning::$args が失敗しました" ;;
             esac
             echo "::endgroup::"
           done
+          rm -f out/*.part.mp4 out/*_audio.wav out/*_video.mp4
       - name: 置く
         run: |
           git config user.name "github-actions[bot]"
