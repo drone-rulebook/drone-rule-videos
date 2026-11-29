@@ -7,7 +7,7 @@
                                           許諾の表示を確かめて scan/manifest.json と scan/check/<id>.jpg（3こま）を書く
   python fetch_assets.py get ID ID ...    scan で使えると分かった素材を assets/clips/<id>.mp4（1920x1080・14秒・音なし）に取る
 """
-import html, json, os, re, subprocess, sys, urllib.request
+import html, json, os, re, subprocess, sys, time, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "footage"))
@@ -16,8 +16,13 @@ from fetch_footage import get, license_label, probe  # noqa: E402  （版7の素
 ASSETS = os.path.join(HERE, "assets")
 SCAN = os.path.join(HERE, "scan")
 PDF_URL = "https://www.mlit.go.jp/common/002010810.pdf"
-CATS = ["bridge", "solar-panel", "power", "electricity", "construction", "industrial", "farm", "agriculture",
-        "crops", "tractor", "factory", "highway", "dam", "roof", "wind-turbine"]
+CATS = ["bridge", "solar-panel", "power-lines", "electricity", "tower", "chimney", "industry", "factory",
+        "construction", "farm", "agriculture", "rice", "greenhouse", "tractor", "dam", "highway"]
+EXTRA = [("agriculture", "a-road-between-a-big-green-agriculture-field", "827"),
+         ("agriculture", "top-aerial-view-of-a-lot-of-greenhouses", "824")]
+ROLES = {"bridge": ["bridge", "highway", "dam"], "tower": ["power-lines", "electricity", "tower"],
+         "chimney": ["chimney", "industry", "factory"], "solar": ["solar-panel"],
+         "farm": ["farm", "agriculture", "rice", "greenhouse", "tractor"], "any": ["construction", "dam", "highway", "factory"]}
 AERIAL = re.compile(r"aerial|drone|above|top-view|overhead|bird|flying-over|from-the-sky|view-of", re.I)
 MALE = ["青山龍星", "玄野武宏", "白上虎太郎", "剣崎雌雄", "雀松朱司", "麒ヶ島宗麟", "ちび式じい", "ずんだもん"]
 
@@ -50,17 +55,24 @@ def cmd_scan(per_cat=6):
     os.makedirs(os.path.join(SCAN, "check"), exist_ok=True)
     tmp = os.path.join(HERE, "_tmp"); os.makedirs(tmp, exist_ok=True)
     seen, out = set(), []
+    todo = {c: [] for c in CATS}
+    for cat, slug, cid in EXTRA:
+        todo.setdefault(cat, []).append((slug, cid)); seen.add(cid)
     for cat in CATS:
+        time.sleep(3)
         try:
             h = get(f"https://mixkit.co/free-stock-video/{cat}/")
         except Exception as ex:
             print(cat, "一覧が読めない", ex); continue
-        pages = []
+        pages = todo.get(cat, [])
         for slug, cid in re.findall(r'href="/free-stock-video/([a-z0-9-]+)-(\d+)/"', h):
             if cid in seen or not AERIAL.search(slug):
                 continue
             seen.add(cid); pages.append((slug, cid))
-        for slug, cid in pages[:per_cat]:
+        todo[cat] = pages[:per_cat]
+    for cat in todo:
+        for slug, cid in todo[cat]:
+            time.sleep(2)
             page = f"https://mixkit.co/free-stock-video/{slug}-{cid}/"
             rec = {"id": int(cid), "cat": cat, "slug": slug, "page": page, "使える": False}
             try:
@@ -94,6 +106,25 @@ def cmd_scan(per_cat=6):
     print("候補：", sum(r["使える"] for r in out), "/", len(out))
 
 
+def cmd_auto():
+    """clips.json が無ければ、scan の結果から役ごとに素材を選んで書き、取る（昼の横長を先に）"""
+    man = json.load(open(os.path.join(SCAN, "manifest.json"), encoding="utf-8"))
+    path = os.path.join(HERE, "clips.json")
+    if os.path.exists(path):
+        roles = json.load(open(path, encoding="utf-8"))
+    else:
+        ok = [r for r in man["clips"] if r.get("使える")]
+        ok.sort(key=lambda r: ("night" in r["slug"], (r.get("幅") or 0) < (r.get("高さ") or 0)))
+        roles, used = {}, set()
+        for role, cats in ROLES.items():
+            pick = [r["id"] for r in ok if r["cat"] in cats and r["id"] not in used][:2]
+            used.update(pick)
+            roles[role] = pick
+        json.dump(roles, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print("役：", roles)
+    cmd_get(sorted({i for v in roles.values() for i in v}))
+
+
 def cmd_get(ids):
     man = json.load(open(os.path.join(SCAN, "manifest.json"), encoding="utf-8"))
     by = {str(r["id"]): r for r in man["clips"]}
@@ -116,6 +147,7 @@ def cmd_get(ids):
                 continue
         if not os.path.exists(raw):
             print(cid, "落とせない"); continue
+        time.sleep(2)
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-t", "14", "-an", "-vf",
                         "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30",
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", dst], check=True)
@@ -125,4 +157,4 @@ def cmd_get(ids):
 if __name__ == "__main__":
     c = sys.argv[1] if len(sys.argv) > 1 else ""
     {"pdf": lambda: cmd_pdf(), "voices": lambda: cmd_voices(), "scan": lambda: cmd_scan(),
-     "get": lambda: cmd_get(sys.argv[2:])}[c]()
+     "get": lambda: cmd_get(sys.argv[2:]), "auto": lambda: cmd_auto()}[c]()

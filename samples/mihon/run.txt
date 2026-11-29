@@ -1,3 +1,9 @@
-# 1行に1つ：scan / voices / get <素材ID ...> / make <見本のスクリプト>
+# 1行に1つ：scan / voices / auto / get <素材ID ...> / make <見本のスクリプト>
 scan
 voices
+auto
+make make_a_kyosoku.py
+make make_b_teaser.py
+make make_c_long_pilot.py
+make make_d_dot.py
+make make_e_talk.py
