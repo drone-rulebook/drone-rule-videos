@@ -25,9 +25,9 @@ for d in (OUT, CACHE, ASSETS):
 
 # ---------------- 文字 ----------------
 _FONT_FILES = {
-    "Black": ["/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc"],
+    "Black": ["/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"],
     "Bold": ["/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"],
-    "Medium": ["/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc"],
+    "Medium": ["/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"],
     "Regular": ["/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"],
     "SerifBold": ["/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc"],
 }
