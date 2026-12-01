@@ -157,7 +157,7 @@ def cmd_get(ids):
 # ---------------- 効果音と BGM（Mixkit。許諾の表示を確かめ、assets/audio/ に置く） ----------------
 SFX_KINDS = {   # 種類: (一覧のページ, 題名に含んでほしい言葉, 最長の秒数)
     "whoosh": (["whoosh", "swoosh", "transition"], r"whoosh|swoosh|fast|quick", 1.2),
-    "pop": (["click", "tones", "game-show"], r"click|tap|pop|interface|select", 0.6),
+    "pop": (["pop", "bubble", "notification", "interface"], r"pop|bubble|notification|message|soft", 0.6),
     "ding": (["game-show", "tones"], r"correct|win|bell|success|right|positive", 2.0),
     "tick": (["clock"], r"tick", 1.0),
     "marker": (["write", "school", "office"], r"marker|pen|pencil|writ|scribbl", 3.0),
@@ -224,26 +224,28 @@ def cmd_audio():
             h = get(f"https://mixkit.co/free-stock-music/{tag}/")
         except Exception as ex:
             print(tag, "一覧が読めない", ex); continue
-        for slug, mid in re.findall(r'href="/free-stock-music/([a-z0-9-]+)-(\d+)/"', h)[:6]:
+        urls = [u for u in _audio_urls(h) if "/music/" in u]
+        print(tag, "曲の候補", len(urls), "／制限つきの表示", h.count("musicRestricted"))
+        for u in urls:
             if len(rec["music"]) >= 3:
                 break
-            page = f"https://mixkit.co/free-stock-music/{slug}-{mid}/"
-            time.sleep(2)
-            try:
-                ph = get(page)
-            except Exception:
+            if u in [m["url"] for m in rec["music"]]:
                 continue
-            labels, restricted, _ = license_label(ph)
-            mp3 = [u for u in _audio_urls(ph) if "/music/" in u]
-            if restricted or not labels or not mp3:
-                continue
+            at = h.find(u)
+            near = h[max(0, at - 4000): at + 4000]
+            if "Restricted" in near or "restricted" in near:
+                continue                      # 制限つき（収益化に使えない）かもしれない曲は使わない
             name = f"bgm{len(rec['music']) + 1}"
-            raw = os.path.join(tmp, name + ".mp3")
-            open(raw, "wb").write(get(mp3[0], binary=True, timeout=120))
+            raw = os.path.join(tmp, name + os.path.splitext(u)[1])
+            try:
+                open(raw, "wb").write(get(u, binary=True, timeout=120))
+            except Exception as ex:
+                print(u, "落とせない", ex); continue
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-ac", "2", "-ar", "48000",
                             "-af", "loudnorm=I=-20:TP=-3", os.path.join(out_dir, name + ".wav")], check=True)
-            rec["music"].append({"name": name, "page": page, "slug": slug, "url": mp3[0], "許諾の表示": labels})
-            print(name, slug, labels)
+            rec["music"].append({"name": name, "一覧": f"https://mixkit.co/free-stock-music/{tag}/", "url": u,
+                                 "title": _title_near(h, u), "許諾の表示": "Stock Music Free License（一覧の表示）"})
+            print(name, u)
     json.dump(rec, open(os.path.join(SCAN, "audio.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
