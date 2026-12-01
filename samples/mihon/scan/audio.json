@@ -9,9 +9,9 @@
    ]
   },
   "pop": {
-   "一覧": "https://mixkit.co/free-sound-effects/click/",
-   "url": "https://assets.mixkit.co/active_storage/sfx/275/275-preview.mp3",
-   "title": "Camera shutter click",
+   "一覧": "https://mixkit.co/free-sound-effects/pop/",
+   "url": "https://assets.mixkit.co/active_storage/sfx/2354/2354-preview.mp3",
+   "title": "Long pop",
    "許諾の表示": [
     "Mixkit License"
    ]
@@ -57,7 +57,29 @@
    ]
   }
  },
- "music": [],
+ "music": [
+  {
+   "name": "bgm1",
+   "一覧": "https://mixkit.co/free-stock-music/tag/documentary/",
+   "url": "https://assets.mixkit.co/music/587/587.mp3",
+   "title": "",
+   "許諾の表示": "Stock Music Free License（一覧の表示）"
+  },
+  {
+   "name": "bgm2",
+   "一覧": "https://mixkit.co/free-stock-music/tag/documentary/",
+   "url": "https://assets.mixkit.co/music/682/682.mp3",
+   "title": "",
+   "許諾の表示": "Stock Music Free License（一覧の表示）"
+  },
+  {
+   "name": "bgm3",
+   "一覧": "https://mixkit.co/free-stock-music/tag/documentary/",
+   "url": "https://assets.mixkit.co/music/580/580.mp3",
+   "title": "",
+   "許諾の表示": "Stock Music Free License（一覧の表示）"
+  }
+ ],
  "許諾ページの抜き書き": [
   " license--modal#open\" data-license=\"videoFree\" data-analytics-click-label=\"view videoFree license\"> Stock Video Free License View License license--modal#open\" data-license=\"videoRestricted\" data-analytics-click-label=\"view videoRestricted license\"> Stock Video Restricted License View License license--modal#open\" data-license=\"musicFree\" data-analytics-click-label=\"view musicFree license\"> Stock Music Free License View License license--modal#open\" data-license=\"sfxFree\" data-analytics-click-label=\"view sfxFree license\"> Sound Effects Free License View License license--modal#open\" data-license=\"videoTemplateFree\" data-analytics-click-label=\"view videoTemplateFree license\"> Video Templates Free License View License license--modal#open\" data-license=\"artFree\" data-analytics-click-label=\"view artFree license\"> Art Free License View License elements--link#setOriginalSource\" > Unlimited creative stock assets, all in one place."
  ]
