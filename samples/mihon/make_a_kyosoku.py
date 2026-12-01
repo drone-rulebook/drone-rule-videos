@@ -179,6 +179,9 @@ def fit_size(lines, size, maxw, weight="Bold"):
 
 
 def tick_sfx(seed):
+    r = C.recorded("tick", 0.45, 0.6)
+    if r is not None:
+        return r
     n = int(C.SR * 0.07)
     t = np.arange(n) / C.SR
     click = 0.4 * np.sin(2 * np.pi * 2300 * t) * np.exp(-t / 0.007) + 0.25 * np.sin(2 * np.pi * 1150 * t) * np.exp(-t / 0.012)

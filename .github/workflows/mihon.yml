@@ -42,6 +42,7 @@ jobs:
               voices) python fetch_assets.py voices < /dev/null ;;
               get) python fetch_assets.py get $args < /dev/null ;;
               auto) python fetch_assets.py auto < /dev/null ;;
+              audio) python fetch_assets.py audio < /dev/null || echo "::warning::audio が失敗しました" ;;
               make) python $args < /dev/null || echo "::warning::$args が失敗しました" ;;
             esac
             echo "::endgroup::"

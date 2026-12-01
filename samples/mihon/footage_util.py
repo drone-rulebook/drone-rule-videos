@@ -656,6 +656,9 @@ def _bandnoise(n, lo, hi, seed):
 
 
 def marker_sfx(dur, seed=1, gain=0.11):
+    r = C.recorded("marker", 0.35, dur)
+    if r is not None:
+        return r
     n = max(1, int(SR * dur))
     x = _bandnoise(n, 1800, 7000, seed)
     t = np.arange(n) / SR
@@ -665,6 +668,9 @@ def marker_sfx(dur, seed=1, gain=0.11):
 
 
 def pen_sfx(dur=0.42, seed=7, gain=0.13):
+    r = C.recorded("marker", 0.35, dur)
+    if r is not None:
+        return r
     n = int(SR * dur)
     x = _bandnoise(n, 900, 5000, seed)
     t = np.arange(n) / SR
@@ -675,6 +681,8 @@ def pen_sfx(dur=0.42, seed=7, gain=0.13):
 
 def wind_bed(dur, seed=5, gain=0.035, fade=1.5):
     n = int(SR * dur) + 1
+    if os.path.exists(os.path.join(C.ASSETS, "audio", "bgm1.wav")):   # BGM があるときは風の音を入れない
+        return np.zeros(n, np.float32)
     x = _bandnoise(n, 60, 700, seed)
     t = np.arange(n) / SR
     am = 0.65 + 0.25 * np.sin(2 * np.pi * t / 7.1 + 1) + 0.1 * np.sin(2 * np.pi * t / 2.9)
@@ -684,6 +692,9 @@ def wind_bed(dur, seed=5, gain=0.035, fade=1.5):
 
 def boom(seed=2, gain=0.30):
     """題名やQの字が出るときの低い音"""
+    r = C.recorded("impact", 0.5, 1.8)
+    if r is not None:
+        return r
     n = int(SR * 1.2)
     t = np.arange(n) / SR
     x = np.sin(2 * np.pi * (55 + 25 * np.exp(-t * 6)) * t) * np.exp(-t * 2.8)

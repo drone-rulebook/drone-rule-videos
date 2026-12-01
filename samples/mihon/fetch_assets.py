@@ -154,7 +154,105 @@ def cmd_get(ids):
         print(cid, "OK")
 
 
+# ---------------- 効果音と BGM（Mixkit。許諾の表示を確かめ、assets/audio/ に置く） ----------------
+SFX_KINDS = {   # 種類: (一覧のページ, 題名に含んでほしい言葉, 最長の秒数)
+    "whoosh": (["whoosh", "swoosh", "transition"], r"whoosh|swoosh|fast|quick", 1.2),
+    "pop": (["click", "tones", "game-show"], r"click|tap|pop|interface|select", 0.6),
+    "ding": (["game-show", "tones"], r"correct|win|bell|success|right|positive", 2.0),
+    "tick": (["clock"], r"tick", 1.0),
+    "marker": (["write", "school", "office"], r"marker|pen|pencil|writ|scribbl", 3.0),
+    "paper": (["paper", "office"], r"page|paper|flip|turn", 1.2),
+    "impact": (["cinematic", "transition"], r"impact|boom|hit|drum|thud", 2.5),
+}
+MUSIC_TAGS = ["tag/documentary", "corporate", "tag/background"]
+
+
+def _audio_urls(h):
+    return list(dict.fromkeys(re.findall(r"https://assets\.mixkit\.co/[^\"'\s<>]+?\.(?:mp3|wav)", h)))
+
+
+def _title_near(h, url):
+    i = h.find(url)
+    seg = h[max(0, i - 2500): i + 2500] if i >= 0 else ""
+    ts = re.findall(r">\s*([A-Z][A-Za-z0-9 ,'&-]{3,60})\s*<", seg)
+    return ts[0].strip() if ts else ""
+
+
+def _to_wav(src, dst, max_sec):
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-t", str(max_sec), "-ac", "1", "-ar", "48000",
+                    "-af", f"silenceremove=start_periods=1:start_threshold=-50dB,afade=t=out:st={max(0.05, max_sec - 0.15)}:d=0.15,loudnorm=I=-18:TP=-3",
+                    dst], check=True)
+
+
+def cmd_audio():
+    out_dir = os.path.join(ASSETS, "audio"); os.makedirs(out_dir, exist_ok=True)
+    os.makedirs(SCAN, exist_ok=True)
+    tmp = os.path.join(HERE, "_tmp"); os.makedirs(tmp, exist_ok=True)
+    rec = {"sfx": {}, "music": []}
+    try:
+        lic = text_of_page("https://mixkit.co/license/")
+        rec["許諾ページの抜き書き"] = [m for m in re.findall(r"[^.]*(?:Sound Effects|Stock Music)[^.]*Free License[^.]*\.", lic)][:8]
+    except Exception as ex:
+        rec["許諾ページ"] = "読めない：" + str(ex)
+    for kind, (cats, want, max_sec) in SFX_KINDS.items():
+        chosen = None
+        for cat in cats:
+            time.sleep(2)
+            try:
+                h = get(f"https://mixkit.co/free-sound-effects/{cat}/")
+            except Exception as ex:
+                print(kind, cat, "一覧が読めない", ex); continue
+            labels, restricted, _ = license_label(h)
+            urls = [u for u in _audio_urls(h) if "/sfx/" in u]
+            items = [(u, _title_near(h, u)) for u in urls]
+            hit = [it for it in items if re.search(want, it[1], re.I)] or items
+            if hit and not restricted:
+                chosen = (cat, hit[0][0], hit[0][1], labels); break
+        if not chosen:
+            print(kind, "見つからない"); continue
+        cat, url, title, labels = chosen
+        raw = os.path.join(tmp, f"sfx_{kind}" + os.path.splitext(url)[1])
+        open(raw, "wb").write(get(url, binary=True, timeout=60))
+        _to_wav(raw, os.path.join(out_dir, f"{kind}.wav"), max_sec)
+        rec["sfx"][kind] = {"一覧": f"https://mixkit.co/free-sound-effects/{cat}/", "url": url, "title": title, "許諾の表示": labels}
+        print(kind, cat, title, url)
+    for tag in MUSIC_TAGS:
+        if len(rec["music"]) >= 3:
+            break
+        time.sleep(2)
+        try:
+            h = get(f"https://mixkit.co/free-stock-music/{tag}/")
+        except Exception as ex:
+            print(tag, "一覧が読めない", ex); continue
+        for slug, mid in re.findall(r'href="/free-stock-music/([a-z0-9-]+)-(\d+)/"', h)[:6]:
+            if len(rec["music"]) >= 3:
+                break
+            page = f"https://mixkit.co/free-stock-music/{slug}-{mid}/"
+            time.sleep(2)
+            try:
+                ph = get(page)
+            except Exception:
+                continue
+            labels, restricted, _ = license_label(ph)
+            mp3 = [u for u in _audio_urls(ph) if "/music/" in u]
+            if restricted or not labels or not mp3:
+                continue
+            name = f"bgm{len(rec['music']) + 1}"
+            raw = os.path.join(tmp, name + ".mp3")
+            open(raw, "wb").write(get(mp3[0], binary=True, timeout=120))
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-ac", "2", "-ar", "48000",
+                            "-af", "loudnorm=I=-20:TP=-3", os.path.join(out_dir, name + ".wav")], check=True)
+            rec["music"].append({"name": name, "page": page, "slug": slug, "url": mp3[0], "許諾の表示": labels})
+            print(name, slug, labels)
+    json.dump(rec, open(os.path.join(SCAN, "audio.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+
+def text_of_page(url):
+    from fetch_footage import text_of
+    return text_of(get(url))
+
+
 if __name__ == "__main__":
     c = sys.argv[1] if len(sys.argv) > 1 else ""
     {"pdf": lambda: cmd_pdf(), "voices": lambda: cmd_voices(), "scan": lambda: cmd_scan(),
-     "get": lambda: cmd_get(sys.argv[2:]), "auto": lambda: cmd_auto()}[c]()
+     "get": lambda: cmd_get(sys.argv[2:]), "auto": lambda: cmd_auto(), "audio": lambda: cmd_audio()}[c]()

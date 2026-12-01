@@ -141,7 +141,37 @@ def _env(n, a=0.005, r=0.08):
     return e.astype(np.float32)
 
 
+_rec_cache = {}
+
+
+def recorded(kind, gain=0.5, max_sec=None):
+    """assets/audio/<kind>.wav（録音した効果音。Mixkit の無料素材を fetch_assets.py audio で取る）があれば波形を返す。無ければ None"""
+    path = os.path.join(ASSETS, "audio", kind + ".wav")
+    if not os.path.exists(path):
+        return None
+    if path not in _rec_cache:
+        with wave.open(path) as w:
+            a = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768.0
+            if w.getnchannels() == 2:
+                a = a.reshape(-1, 2).mean(axis=1)
+        _rec_cache[path] = a
+    a = _rec_cache[path]
+    if max_sec:
+        a = a[:int(SR * max_sec)].copy()
+        k = min(len(a), int(SR * 0.08))
+        if k > 0:
+            a[-k:] *= np.linspace(1, 0, k, dtype=np.float32)
+    return (a * gain).astype(np.float32)
+
+
+_REC_GAIN = {"pop": 0.35, "tick": 0.45, "whoosh": 0.45, "ding": 0.45, "marker": 0.35, "paper": 0.45, "impact": 0.5}
+_REC_MAX = {"marker": 0.6}
+
+
 def sfx(kind, seed=1):
+    r = recorded(kind, _REC_GAIN.get(kind, 0.45), _REC_MAX.get(kind))
+    if r is not None:
+        return r
     rng = np.random.default_rng(seed)
     if kind == "pop":
         n = int(SR * 0.12); t = np.arange(n) / SR
@@ -217,10 +247,39 @@ def encode(frame_fn, dur, size, path, fps=FPS, crf=20):
     return path
 
 
-def mux(video, wav, out):
+def bgm_for(out):
+    """bgm.json（{"出力名": "bgm1", ...}）で決めた BGM の wav。無ければ None"""
+    name = os.path.splitext(os.path.basename(out))[0]
+    try:
+        m = json.load(open(os.path.join(ROOT, "bgm.json"), encoding="utf-8"))
+    except Exception:
+        return None
+    key = m.get(name)
+    if not key:
+        return None
+    p = os.path.join(ASSETS, "audio", key + ".wav")
+    return p if os.path.exists(p) else None
+
+
+def mux(video, wav, out, bgm="auto", bgm_db=-21.0):
+    """声と効果音の wav に、BGM（あれば）を声の下で下げながら（ダッキング）重ねて付ける"""
     tmp = out[:-4] + ".part.mp4"
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", wav, "-map", "0:v", "-map", "1:a",
-                    "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", tmp], check=True)
+    music = bgm_for(out) if bgm == "auto" else bgm
+    if music:
+        with wave.open(wav) as w:
+            dur = w.getnframes() / w.getframerate()
+        fc = (f"[2:a]aresample=48000,aformat=channel_layouts=mono,volume={bgm_db}dB,"
+              f"afade=t=in:d=1.2,afade=t=out:st={max(0.1, dur - 2.0):.2f}:d=2.0[m];"
+              "[1:a]aresample=48000,asplit=2[v1][v2];"
+              "[m][v1]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=350[md];"
+              "[v2][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]")
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", wav, "-stream_loop", "-1", "-i", music,
+               "-filter_complex", fc, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
+               "-t", f"{dur:.3f}", "-movflags", "+faststart", tmp]
+    else:
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", wav, "-map", "0:v", "-map", "1:a",
+               "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", tmp]
+    subprocess.run(cmd, check=True)
     os.replace(tmp, out)
     return out
 
