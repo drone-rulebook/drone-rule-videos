@@ -1,0 +1,64 @@
+{
+ "sfx": {
+  "whoosh": {
+   "一覧": "https://mixkit.co/free-sound-effects/whoosh/",
+   "url": "https://assets.mixkit.co/active_storage/sfx/1491/1491-preview.mp3",
+   "title": "Cinematic whoosh fast transition",
+   "許諾の表示": [
+    "Mixkit License"
+   ]
+  },
+  "pop": {
+   "一覧": "https://mixkit.co/free-sound-effects/click/",
+   "url": "https://assets.mixkit.co/active_storage/sfx/275/275-preview.mp3",
+   "title": "Camera shutter click",
+   "許諾の表示": [
+    "Mixkit License"
+   ]
+  },
+  "ding": {
+   "一覧": "https://mixkit.co/free-sound-effects/game-show/",
+   "url": "https://assets.mixkit.co/active_storage/sfx/667/667-preview.mp3",
+   "title": "Correct answer tone",
+   "許諾の表示": [
+    "Mixkit License"
+   ]
+  },
+  "tick": {
+   "一覧": "https://mixkit.co/free-sound-effects/clock/",
+   "url": "https://assets.mixkit.co/active_storage/sfx/1045/1045-preview.mp3",
+   "title": "Tick tock clock close up",
+   "許諾の表示": [
+    "Mixkit License"
+   ]
+  },
+  "marker": {
+   "一覧": "https://mixkit.co/free-sound-effects/write/",
+   "url": "https://assets.mixkit.co/active_storage/sfx/3194/3194-preview.mp3",
+   "title": "Short pencil writing",
+   "許諾の表示": [
+    "Mixkit License"
+   ]
+  },
+  "paper": {
+   "一覧": "https://mixkit.co/free-sound-effects/paper/",
+   "url": "https://assets.mixkit.co/active_storage/sfx/1104/1104-preview.mp3",
+   "title": "Paper slide",
+   "許諾の表示": [
+    "Mixkit License"
+   ]
+  },
+  "impact": {
+   "一覧": "https://mixkit.co/free-sound-effects/cinematic/",
+   "url": "https://assets.mixkit.co/active_storage/sfx/488/488-preview.mp3",
+   "title": "Cinematic whoosh deep impact",
+   "許諾の表示": [
+    "Mixkit License"
+   ]
+  }
+ },
+ "music": [],
+ "許諾ページの抜き書き": [
+  " license--modal#open\" data-license=\"videoFree\" data-analytics-click-label=\"view videoFree license\"> Stock Video Free License View License license--modal#open\" data-license=\"videoRestricted\" data-analytics-click-label=\"view videoRestricted license\"> Stock Video Restricted License View License license--modal#open\" data-license=\"musicFree\" data-analytics-click-label=\"view musicFree license\"> Stock Music Free License View License license--modal#open\" data-license=\"sfxFree\" data-analytics-click-label=\"view sfxFree license\"> Sound Effects Free License View License license--modal#open\" data-license=\"videoTemplateFree\" data-analytics-click-label=\"view videoTemplateFree license\"> Video Templates Free License View License license--modal#open\" data-license=\"artFree\" data-analytics-click-label=\"view artFree license\"> Art Free License View License elements--link#setOriginalSource\" > Unlimited creative stock assets, all in one place."
+ ]
+}
