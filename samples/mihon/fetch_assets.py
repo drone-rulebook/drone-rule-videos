@@ -232,8 +232,8 @@ def cmd_audio():
             if u in [m["url"] for m in rec["music"]]:
                 continue
             at = h.find(u)
-            near = h[max(0, at - 4000): at + 4000]
-            if "Restricted" in near or "restricted" in near:
+            near = h[max(0, at - 1500): at + 1500]
+            if "musicRestricted" in near or "Restricted License" in near:
                 continue                      # 制限つき（収益化に使えない）かもしれない曲は使わない
             name = f"bgm{len(rec['music']) + 1}"
             raw = os.path.join(tmp, name + os.path.splitext(u)[1])
